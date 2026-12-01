@@ -1,0 +1,40 @@
+{
+  "name": "knobwire",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": "^22.12.0 || >=24.0.0"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck && tsc --noEmit -p .",
+    "test": "vitest run",
+    "hub": "pnpm --filter @knobwire/hub start",
+    "mock": "pnpm --filter @knobwire/mock-device start",
+    "demo": "tsx scripts/demo.ts"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@knobwire/cli": "workspace:*",
+    "@knobwire/client": "workspace:*",
+    "@knobwire/hub": "workspace:*",
+    "@knobwire/mcp": "workspace:*",
+    "@knobwire/mock-device": "workspace:*",
+    "@knobwire/protocol": "workspace:*",
+    "@types/node": "^26.6.11",
+    "@types/ws": "^8.18.2",
+    "bonjour-service": "^1.4.4",
+    "tsx": "^4.23.15",
+    "typescript": "5",
+    "vitest": "^5.1.2",
+    "ws": "^8.23.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "better-sqlite3",
+      "esbuild"
+    ]
+  }
+}

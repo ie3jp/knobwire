@@ -1,0 +1,24 @@
+{
+  "name": "@knobwire/cli",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "knobwire": "./src/cli.ts"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "start": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@knobwire/client": "workspace:*",
+    "@knobwire/protocol": "workspace:*"
+  }
+}

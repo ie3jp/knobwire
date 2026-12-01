@@ -1,0 +1,9 @@
+# Knobwire Arduino library
+
+Connects an ESP32 to a local Knobwire Hub. See [docs/sdk.md](../../docs/sdk.md) for the API,
+threading model and what has been verified. Example: `examples/Basic`.
+
+Install for Arduino IDE: copy or symlink this folder into your Arduino `libraries` folder as
+`Knobwire`, then open File → Examples → Knobwire → Basic. Copy `secrets.example.h` to `secrets.h`.
+
+Host build (PC, for tests): `host/build.sh build/host_device`.

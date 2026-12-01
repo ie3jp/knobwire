@@ -1,0 +1,52 @@
+// Knobwire Arduino SDK. See README.md in this library.
+//
+//   #include <Knobwire.h>
+//   float gain = 1;
+//   knobwire::Metric* sig;
+//   void setup() {
+//     WiFi.begin(SSID, PASS);                 // the sketch owns Wi-Fi
+//     Knobwire.param("gain", &gain).range(0, 10).persist();
+//     sig = &Knobwire.metric("sig").unit("V").rate(100);
+//     Knobwire.start(cfg, "ws://192.168.1.10:7300/device/v1");
+//   }
+//   void loop() { sig->push(read()); Knobwire.update(); }
+#pragma once
+#include "knobwire/core.h"
+
+#if defined(ARDUINO_ARCH_ESP32)
+namespace knobwire {
+
+class Esp32Platform : public Platform {
+ public:
+  uint64_t micros() override;
+  uint32_t random32() override;
+  bool hasStorage() override { return true; }
+  bool load(const char* key, double* v) override;
+  bool save(const char* key, double v) override;
+  bool canReboot() override { return true; }
+  void reboot() override;
+};
+
+struct NetOptions {
+  /** FreeRTOS settings of the network task (Arduino's loop() runs on core 1). */
+  uint32_t stackBytes = 8192;
+  int core = 0;
+  int priority = 1;
+  /** Delay before reconnecting (esp_websocket_client). Ignored on ESP-IDF 4.4 (arduino-esp32 2.x), which uses a fixed 10 s. */
+  int reconnectMs = 2000;
+};
+
+class Esp32Device : public Core {
+ public:
+  Esp32Device() : Core(platform_) {}
+  /** Calls begin(cfg), then starts the network task. Returns false with error() set. */
+  bool start(const Config& cfg, const char* hubUrl, const NetOptions& net = NetOptions());
+
+ private:
+  Esp32Platform platform_;
+};
+
+}  // namespace knobwire
+
+extern knobwire::Esp32Device Knobwire;
+#endif

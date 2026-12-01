@@ -1,0 +1,26 @@
+{
+  "name": "@knobwire/mcp",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "bin": {
+    "knobwire-mcp": "./src/cli.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "start": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@knobwire/client": "workspace:*",
+    "@knobwire/protocol": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

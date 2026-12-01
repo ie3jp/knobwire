@@ -1,0 +1,33 @@
+{
+  "name": "@knobwire/hub",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "bin": {
+    "knobwire-hub": "./src/cli.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "start": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@knobwire/protocol": "workspace:*",
+    "better-sqlite3": "^13.2.0",
+    "bonjour-service": "^1.4.4",
+    "hono": "^4.13.22",
+    "ws": "^8.23.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/ws": "^8.18.2"
+  }
+}
