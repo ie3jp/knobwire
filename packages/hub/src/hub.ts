@@ -17,7 +17,16 @@ export interface Actor {
   name: string;
   /** Interface the request came through: api, dashboard, cli, mcp. */
   via: string;
+  /** The token has the admin scope. */
+  admin?: boolean;
 }
+
+/**
+ * A person using the Dashboard with an admin token. Commands (reboot, actions marked `confirm`)
+ * from them run at once after the Dashboard's own confirmation: they are the one who would
+ * approve. Requests from agents, the CLI and other API clients still wait for an approval.
+ */
+export const adminAtDashboard = (a: Actor): boolean => a.admin === true && a.via === "dashboard";
 
 export class HubError extends Error {
   constructor(
@@ -568,7 +577,7 @@ export class Hub {
     }
     const unknown = Object.keys(args).filter((k) => !(def.args ?? []).some((a) => a.id === k));
     if (unknown.length) throw new HubError(400, "invalid_args", `unknown args: ${unknown.join(", ")}`);
-    if (def.confirm && !opts.approved) {
+    if (def.confirm && !opts.approved && !adminAtDashboard(actor)) {
       return { approval: this.createApproval(actor, id, "action.invoke", aid, args) };
     }
     try {
@@ -582,11 +591,11 @@ export class Hub {
     }
   }
 
-  /** Reboot always requires approval. */
+  /** Reboot waits for an approval, except from an admin in the Dashboard (see adminAtDashboard). */
   async reboot(id: string, actor: Actor, opts: { approved?: boolean } = {}) {
     const s = this.session(id);
     if (!s.hello.caps?.reboot) throw new HubError(400, "unsupported", "device does not support reboot");
-    if (!opts.approved) return { approval: this.createApproval(actor, id, "device.reboot", "reboot", {}) };
+    if (!opts.approved && !adminAtDashboard(actor)) return { approval: this.createApproval(actor, id, "device.reboot", "reboot", {}) };
     try {
       await s.call("device.reboot", {}, this.opts.defaultRpcTimeoutMs);
       this.store.addAudit({ actor: actor.name, via: actor.via, device_id: id, op: "device.reboot", args: {}, ok: true, result: null });

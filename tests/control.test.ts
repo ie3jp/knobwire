@@ -113,6 +113,19 @@ describe("actions and approvals", () => {
     expect(extra.body.error.code).toBe("invalid_args");
   });
 
+  it("runs a confirm-action at once for an admin in the Dashboard, but not for other clients", async () => {
+    await online();
+    const dash = await ctx.api("/devices/ctl/actions/calibrate", { method: "POST", token: ctx.admin, via: "dashboard", body: "{}" });
+    expect(dash.status).toBe(200);
+    expect(dash.body.result.calibrated).toBe(true);
+    // the same admin token from the CLI or API, or a non-admin token claiming to be the Dashboard, still waits
+    for (const [token, via] of [[ctx.admin, "cli"], [ctx.admin, undefined], [ctx.agent, "dashboard"]] as const) {
+      const r = await ctx.api("/devices/ctl/actions/calibrate", { method: "POST", token, via, body: "{}" });
+      expect(r.status, `${via}`).toBe(202);
+      await ctx.api(`/approvals/${r.body.approval.id}/reject`, { method: "POST", token: ctx.admin });
+    }
+  });
+
   it("requires a different, admin token to approve confirm-actions and safety params", async () => {
     const d = await online();
     const req = await ctx.api("/devices/ctl/actions/calibrate", { method: "POST", token: ctx.agent, via: "mcp", body: "{}" });

@@ -10,7 +10,10 @@
   LAN (port 7300).
 - **Risky operations** (params marked `safety.confirm`, actions marked `confirm`, reboot) wait for
   an approval. Only an `admin` token can approve, and an admin may approve its own request so one
-  person can use Knobwire alone. Approvals expire after 10 minutes.
+  person can use Knobwire alone. Approvals expire after 10 minutes. Exception: a command (reboot,
+  or an action marked `confirm`) sent by an admin from the Dashboard runs after the Dashboard asks
+  "are you sure", since that person is the one who would approve it. The same admin token used
+  from the CLI or the API still waits for an approval.
 - **AI agents** must not get an `admin` token. The MCP server refuses to start with one, and
   `knobwire approve` asks a person to type the approval id in a terminal. An agent with shell
   access to an admin token could still get around that, so keep admin tokens away from where agents run.

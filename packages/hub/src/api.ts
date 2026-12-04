@@ -66,7 +66,7 @@ export function createApi(hub: Hub, opts: ApiOptions = {}): Hono<Env> {
     if (!token) return c.json({ error: { code: "unauthorized" } }, 401);
     const via = VIA.safeParse(c.req.header("x-knobwire-via") ?? c.req.header("x-pinloop-via") ?? "api"); // old clients still send X-Pinloop-Via
     c.set("token", token);
-    c.set("actor", { id: token.id, name: token.name, via: via.success ? via.data : "api" });
+    c.set("actor", { id: token.id, name: token.name, via: via.success ? via.data : "api", admin: token.scopes.includes("admin") });
     await next();
   };
   const need =

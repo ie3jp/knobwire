@@ -1,5 +1,9 @@
 /** Japanese UI strings, keyed by the English text in the code. Generated from the code; keep keys in sync. */
 export const ja: Record<string, string> = {
+  "Restarting the device.": "デバイスを再起動しています。",
+  "Restart the device now?": "今すぐ再起動しますか？",
+  "Restarts the device. Values not saved to the device go back to their saved values.": "デバイスを再起動します。デバイスに保存していない値は、保存済みの値に戻ります。",
+  "Run {name} now?": "{name} を今すぐ実行しますか？",
   "About the sample": "サンプルについて",
   "This device’s ID, secret and the Hub address are filled in. Add your Wi-Fi name and password.": "このデバイスの ID、シークレット、Hub のアドレスは入力済みです。Wi-Fi の名前とパスワードを書き足してください。",
   "Complete Sample Sketch": "サンプルスケッチ全体",
