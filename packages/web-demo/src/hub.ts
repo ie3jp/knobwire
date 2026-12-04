@@ -1,9 +1,9 @@
-import { Hub } from "../../hub/src/hub";
-import { createApi } from "../../hub/src/api";
-import { attachLive } from "../../hub/src/live";
-import { MockDevice } from "../../mock-device/src/index";
+import { Hub } from "../../hub/src/hub.js";
+import { createApi } from "../../hub/src/api.js";
+import { attachLive } from "../../hub/src/live.js";
+import { MockDevice } from "../../mock-device/src/index.js";
 import type { DeviceSchema } from "@knobwire/protocol";
-import { createServer } from "./shims/net";
+import { createServer } from "./shims/net.js";
 
 const DEVICE_PORT = 7300;
 const API_PORT = 7301;
@@ -53,7 +53,14 @@ function sensorModel() {
   };
 }
 
-export async function startDemoHub() {
+export interface DemoHub {
+  hub: Hub;
+  app: { fetch: (req: Request) => Response | Promise<Response> };
+  apiPort: number;
+  token: string;
+}
+
+export async function startDemoHub(): Promise<DemoHub> {
   const hub = new Hub({ dbPath: ":memory:", device: { host: "127.0.0.1", port: DEVICE_PORT } });
   await hub.start();
   const app = createApi(hub, { device: { port: DEVICE_PORT, path: hub.devices.path } });
