@@ -24,6 +24,9 @@ export const sensorSchema: DeviceSchema = {
   states: [],
 };
 
+/** The noise-free reading at `t` seconds: a 2-minute wave plus a slower drift over the hours. */
+const level = (t: number) => 1.65 + 0.1 * Math.sin((2 * Math.PI * t) / 120) + 0.06 * Math.sin((2 * Math.PI * t) / 5400);
+
 /** A sensor reading that drifts slowly around the threshold, with noise; filtered as in the sample sketch. */
 function sensorModel() {
   let filtered = 1.65;
@@ -45,12 +48,32 @@ function sensorModel() {
     const alpha = Number(p.alpha ?? 0.2);
     const th = Number(p.threshold ?? 1.65);
     const hy = Number(p.hysteresis ?? 0.02);
-    const raw = Math.min(3.3, Math.max(0, 1.65 + 0.1 * Math.sin((2 * Math.PI * t) / 120) + 0.12 * gauss()));
+    const raw = Math.min(3.3, Math.max(0, level(t) + 0.12 * gauss()));
     filtered += alpha * (raw - filtered);
     if (!on && filtered > th) on = true;
     else if (on && filtered < th - hy) on = false;
     return { raw, smoothed: filtered, out: on ? 1 : 0 };
   };
+}
+
+/** The longest chart view (6 h): the demo starts with this much history, so long views are not empty. */
+const HISTORY_MS = 6 * 3600_000;
+
+/**
+ * Writes simulated past readings into the Hub's archive, as if the device had been running for
+ * `ms` before the page opened. Two samples per 100 ms archive bucket keep the min-max band visible.
+ */
+function backfill(hub: Hub, deviceId: string, ms: number): void {
+  const model = sensorModel();
+  const params = { alpha: 0.2, threshold: 1.65, hysteresis: 0.02 };
+  const now = Date.now();
+  const stepMs = 50;
+  // the live device starts at t = 0 when the page opens; history runs up to that moment
+  for (let at = now - ms; at < now - 1000; at += stepMs) {
+    const v = model((at - now) / 1000, params);
+    for (const [m, x] of Object.entries(v)) hub.archive.add(deviceId, m, at, x);
+  }
+  hub.archive.flush(true);
 }
 
 export interface DemoHub {
@@ -69,6 +92,7 @@ export async function startDemoHub(): Promise<DemoHub> {
   attachLive(api as never, hub);
   const { token } = hub.store.createToken("Demo browser", ["admin"]);
   const secret = hub.store.addDevice("sensor-01", "Sensor (simulated)");
+  backfill(hub, "sensor-01", HISTORY_MS);
   const dev = new MockDevice({
     url: `ws://127.0.0.1:${DEVICE_PORT}${hub.devices.path}`,
     deviceId: "sensor-01",
