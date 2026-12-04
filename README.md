@@ -19,6 +19,9 @@ on your computer and LAN; there is no account and no cloud service.
 *Recorded with the simulated device from `pnpm demo`: Frequency is changed from 1 to 3 Hz, the
 chart marks the Before and After spans, and the change is undone.*
 
+**Try it in your browser:** [ie3jp.github.io/knobwire](https://ie3jp.github.io/knobwire/). The
+Hub and a simulated sensor run inside the page, so nothing is installed and nothing is sent anywhere.
+
 ## Why
 
 - Changing a constant in firmware usually means editing, rebuilding, reflashing and waiting
@@ -69,9 +72,13 @@ steps below.
    pnpm hub         # first run prints a one-time setup link
    ```
 2. Open the setup link, then **Add Device**. The page shows the four lines to paste into your
-   sketch, with this Hub's device port filled in.
+   sketch, and a complete sample sketch, with this device's ID and secret and this Hub's device
+   port filled in.
 3. Install the Arduino library from [`packages/sdk-arduino`](packages/sdk-arduino) (arduino-esp32
-   2.0.x), open `examples/Basic`, paste the lines and flash. Basic runs on any ESP32 board.
+   2.0.x) and flash either `examples/Basic` (no sensor needed) or the sample
+   [`examples/SensorFilter`](packages/sdk-arduino/examples/SensorFilter/SensorFilter.ino), which
+   smooths a sensor on GPIO 34 and switches an output with a threshold. The Dashboard also shows
+   the sample under **Devices → Sample Code**.
 
 Ports and addresses:
 

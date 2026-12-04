@@ -1,5 +1,18 @@
 /** Japanese UI strings, keyed by the English text in the code. Generated from the code; keep keys in sync. */
 export const ja: Record<string, string> = {
+  "About the sample": "サンプルについて",
+  "This device’s ID, secret and the Hub address are filled in. Add your Wi-Fi name and password.": "このデバイスの ID、シークレット、Hub のアドレスは入力済みです。Wi-Fi の名前とパスワードを書き足してください。",
+  "Complete Sample Sketch": "サンプルスケッチ全体",
+  "Flash the board. The device appears on the Devices screen when it connects.": "ボードに書き込みます。接続するとデバイス画面に表示されます。",
+  "Fill in the five settings at the top of the sketch: Wi-Fi name and password, the Hub address, the device ID and the secret.": "スケッチの先頭にある5つの設定（Wi-Fi の名前とパスワード、Hub のアドレス、デバイス ID、シークレット）を書き換えます。",
+  "Register the device on the Hub and copy the secret it shows.": "Hub にデバイスを登録し、表示されたシークレットをコピーします。",
+  "Steps": "手順",
+  "A sensor or a potentiometer on GPIO 34 (any 0–3.3 V signal)": "GPIO 34 につないだセンサーかポテンショメータ（0～3.3 V の信号ならどれでも）",
+  "The Knobwire library ({path} in the repository)": "Knobwire ライブラリ（リポジトリの {path}）",
+  "An ESP32 board, with arduino-esp32 2.0.x in the Arduino IDE": "ESP32 のボード（Arduino IDE に arduino-esp32 2.0.x を入れたもの）",
+  "What You Need": "必要なもの",
+  "A complete sketch for an ESP32. It smooths a sensor reading and turns an output on above a threshold. From Knobwire you can change the smoothing, the threshold and the hysteresis while it runs, and compare the readings before and after each change.": "ESP32 用の完全なスケッチです。センサーの値をなめらかにして、しきい値を超えたら出力をオンにします。動かしたまま Knobwire から平滑化、しきい値、ヒステリシスを変え、変更ごとに変更前と変更後の値を比べられます。",
+  "Sample Code": "サンプルコード",
   " (points before: {b}, after: {a})": "（変更前 {b} 点、変更後 {a} 点）",
   " (showing {shown}/{n} points)": "（表示は {shown}/{n} 点に間引き）",
   " Data stopped partway through \"after\".": "「変更後」の途中でデータが途切れました。",

@@ -61,6 +61,7 @@ packages/
   mcp/           MCP server (stdio), a thin client of the Hub API
   client/        typed REST client shared by the CLI and MCP
   mock-device/   simulated device for tests and the demo
+  web-demo/      static demo site: the Dashboard with the Hub and a simulated device in the browser
   sdk-arduino/   Arduino library (C++) for ESP32
 docs/            SDK, device protocol, security
 ```

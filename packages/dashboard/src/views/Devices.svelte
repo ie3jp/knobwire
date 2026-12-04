@@ -14,6 +14,7 @@
   <div class="panel empty">
     <p>{tr("No devices yet.")}</p>
     <a class="btn primary" href="#/setup">{tr("Add Device")}</a>
+    <a class="sample" href="#/sample">{tr("Sample Code")}</a>
   </div>
 {:else if devices.data}
   <ul class="list">
@@ -21,7 +22,7 @@
       <li><DeviceRow {d} /></li>
     {/each}
   </ul>
-  <p class="small"><a href="#/setup">{tr("+ Add Device")}</a></p>
+  <p class="small links"><a href="#/setup">{tr("+ Add Device")}</a><a href="#/sample">{tr("Sample Code")}</a></p>
 {:else}
   <p class="muted">{tr("Loading…")}</p>
 {/if}
@@ -33,4 +34,6 @@
   .btn { display: inline-block; padding: 8px 16px; border-radius: var(--r-md); }
   .btn.primary { background: var(--accent-strong); color: #fff; }
   .btn:hover { text-decoration: none; }
+  .sample { margin-left: var(--sp-4); }
+  .links { display: flex; gap: var(--sp-4); }
 </style>

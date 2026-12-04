@@ -6,6 +6,7 @@
   import type { DeviceSummary } from "../lib/types";
   import DeviceRow from "../components/DeviceRow.svelte";
   import LangSwitch from "../components/LangSwitch.svelte";
+  import { sampleSketch } from "../lib/sample";
 
   const code = $derived(route.query.get("code") ?? "");
   type SetupInfo = { needed: boolean; claimable: boolean; local?: boolean; device?: { port: number; path: string } | null };
@@ -108,7 +109,8 @@
   // address instead, which the browser can't know, so the sketch shows a placeholder to replace
   const devPort = $derived(setup?.device?.port ?? 7300);
   const devPath = $derived(setup?.device?.path ?? "/device/v1");
-  const onLocalhost = location.hostname === "127.0.0.1" || location.hostname === "localhost";
+  // the in-browser demo site has no Hub at its address either
+  const onLocalhost = location.hostname === "127.0.0.1" || location.hostname === "localhost" || "knobwireDemo" in window;
   const ipHint = $derived(tr("<this computer’s IP>"));
   const wsUrl = $derived(`ws://${onLocalhost ? ipHint : location.hostname}:${devPort}${devPath}`);
   const sketch = $derived(
@@ -116,6 +118,7 @@
       ? `knobwire::Config cfg;\ncfg.deviceId = "${created.id}";\ncfg.secret = "${created.secret}";\nKnobwire.start(cfg, "${wsUrl}");`
       : "",
   );
+  const fullSketch = $derived(created ? sampleSketch({ id: created.id, secret: created.secret, hubUrl: wsUrl }) : "");
   const mockCmd = $derived(created ? `npx tsx packages/mock-device/src/cli.ts --hub ws://127.0.0.1:${devPort}${devPath} --id ${created.id} --secret ${created.secret}` : "");
   const loginCmd = "pnpm hub login";
   const mcpCmd = $derived(agentToken ? `claude mcp add knobwire -e KNOBWIRE_TOKEN=${agentToken} -- npx tsx <knobwire>/packages/mcp/src/cli.ts` : "");
@@ -199,6 +202,14 @@
                 </div>
                 {#if onLocalhost}<p class="small faint">{tr("Replace {placeholder} with this computer’s IP address on your network (the device can’t reach 127.0.0.1).", { placeholder: ipHint })}</p>{/if}
                 <details class="small">
+                  <summary>{tr("Complete Sample Sketch")}</summary>
+                  <p class="faint">{tr("This device’s ID, secret and the Hub address are filled in. Add your Wi-Fi name and password.")} <a href="#/sample">{tr("About the sample")}</a></p>
+                  <div class="code">
+                    <button class="copy small ghost" onclick={() => copy("full", fullSketch)}>{copied === "full" ? tr("Copied") : tr("Copy")}</button>
+                    <pre class="mono tall">{fullSketch}</pre>
+                  </div>
+                </details>
+                <details class="small">
                   <summary>{tr("Try the Simulator")}</summary>
                   <div class="code">
                     <button class="copy small ghost" onclick={() => copy("mk", mockCmd)}>{copied === "mk" ? tr("Copied") : tr("Copy")}</button>
@@ -265,6 +276,7 @@
   .code { position: relative; margin-top: 8px; }
   .copy { position: absolute; top: 6px; right: 6px; }
   pre { margin: 0; padding: 12px 14px; background: var(--code-bg); border-radius: var(--r-md); overflow-x: auto; white-space: pre; font-size: var(--fs-sm); }
+  pre.tall { max-height: 360px; overflow-y: auto; padding-top: 40px; }
   .waiting { display: flex; align-items: center; }
   .pulse { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); margin-right: 8px; animation: p 1.2s ease-in-out infinite; }
   @keyframes p { 50% { opacity: 0.25; } }

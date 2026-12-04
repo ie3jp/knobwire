@@ -11,6 +11,7 @@
   import Settings from "./views/Settings.svelte";
   import Setup from "./views/Setup.svelte";
   import LongLogView from "./views/LongLogView.svelte";
+  import Sample from "./views/Sample.svelte";
 
   const parts = $derived(route.path.split("/").filter(Boolean).map(decodeURIComponent));
   const section = $derived(parts[0] ?? "devices");
@@ -77,6 +78,8 @@
     <Approvals />
   {:else if section === "settings"}
     <Settings />
+  {:else if section === "sample"}
+    <Sample />
   {:else}
     <Devices />
   {/if}
