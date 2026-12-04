@@ -58,5 +58,6 @@ void loop() {
 
 Use arduino-esp32 2.0.x (Arduino IDE: Boards Manager → "esp32 by Espressif Systems", version 2.0.x,
 or the M5Stack core 2.1.x). Only 2.0.14 has been checked: example `Basic` built with no warnings
-(848,693 B flash, 45,288 B static RAM on an ESP32-S3). arduino-esp32 3.x moved the WebSocket
+(848,693 B flash, 45,288 B static RAM on an ESP32-S3). On the M5Stack core 2.1.4, `Basic` and `SensorFilter`
+built with no warnings for ESP32-S3 (`m5stack_stamp_s3`) and classic ESP32 (`m5stack_core`). arduino-esp32 3.x moved the WebSocket
 client out of the core, so the library stops with an `#error` there.
