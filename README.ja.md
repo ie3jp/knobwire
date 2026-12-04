@@ -15,6 +15,39 @@ Knobwire は動いている組み込みデバイスのパラメータをブラ�
 
 **ブラウザで試す：** [ie3jp.github.io/knobwire](https://ie3jp.github.io/knobwire/)。Hub と模擬センサーがページの中で動くので、インストールは要らず、データもどこにも送りません。
 
+## ファームウェアに書くこと
+
+変えたい値と見たい値を宣言し、loop の中で `Knobwire.update()` を呼びます。次のコードは
+[SensorFilter サンプル](packages/sdk-arduino/examples/SensorFilter/SensorFilter.ino)を短くしたものです（Wi-Fi の設定は省いています）。
+
+```cpp
+#include <Knobwire.h>
+
+float alpha = 0.2f;         // パラメータ：ブラウザから変える値
+knobwire::Metric* smoothed; // メトリクス：デバイスが送る値
+float filtered = 0;
+
+void setup() {
+  // ...Wi-Fi に接続...
+  Knobwire.param("alpha", &alpha).name("Smoothing").range(0.01, 1);
+  smoothed = &Knobwire.metric("smoothed").unit("V").rate(100);
+
+  knobwire::Config cfg;
+  cfg.deviceId = "sensor-01";
+  cfg.secret = "...";        // デバイスを登録したときにダッシュボードに表示される
+  Knobwire.start(cfg, "ws://192.168.1.10:7300/device/v1");
+}
+
+void loop() {
+  filtered += alpha * (analogReadMilliVolts(34) / 1000.0f - filtered);
+  smoothed->push(filtered);
+  Knobwire.update();         // 値を送り、変更された値を反映する
+  delay(10);
+}
+```
+
+これで Hub に Smoothing の操作部と `smoothed` のライブグラフが出ます。loop の中では `alpha` を普通の変数として使えます。
+
 ## 作った理由
 
 - ファームウェアの定数を1つ変えるだけでも、ふつうは編集、ビルド、書き込みを済ませて待たないと結果を見られません。

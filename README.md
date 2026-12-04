@@ -22,6 +22,41 @@ chart marks the Before and After spans, and the change is undone.*
 **Try it in your browser:** [ie3jp.github.io/knobwire](https://ie3jp.github.io/knobwire/). The
 Hub and a simulated sensor run inside the page, so nothing is installed and nothing is sent anywhere.
 
+## What you add to the firmware
+
+Declare the values you want to change and the values you want to see, then call
+`Knobwire.update()` in your loop. This is a shortened version of the
+[SensorFilter sample](packages/sdk-arduino/examples/SensorFilter/SensorFilter.ino) (Wi-Fi setup left out):
+
+```cpp
+#include <Knobwire.h>
+
+float alpha = 0.2f;         // a param: you change it from the browser
+knobwire::Metric* smoothed; // a metric: the device reports it
+float filtered = 0;
+
+void setup() {
+  // ...connect to Wi-Fi...
+  Knobwire.param("alpha", &alpha).name("Smoothing").range(0.01, 1);
+  smoothed = &Knobwire.metric("smoothed").unit("V").rate(100);
+
+  knobwire::Config cfg;
+  cfg.deviceId = "sensor-01";
+  cfg.secret = "...";        // shown by the Dashboard when you add the device
+  Knobwire.start(cfg, "ws://192.168.1.10:7300/device/v1");
+}
+
+void loop() {
+  filtered += alpha * (analogReadMilliVolts(34) / 1000.0f - filtered);
+  smoothed->push(filtered);
+  Knobwire.update();         // sends the readings and applies changed values
+  delay(10);
+}
+```
+
+The Hub then shows a control for Smoothing and a live chart for `smoothed`. Your loop keeps using
+`alpha` as an ordinary variable.
+
 ## Why
 
 - Changing a constant in firmware usually means editing, rebuilding, reflashing and waiting
