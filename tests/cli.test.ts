@@ -28,6 +28,34 @@ describe("CLI", () => {
     expect(r.out).toMatch(/approval required/);
   });
 
+  it("--now runs a command that needs approval at once, only for an admin at a terminal", async () => {
+    ctx = await setup();
+    const d = ctx.device({ deviceId: "cli-dev" });
+    d.start();
+    await waitFor(() => d.connected && ctx.hub.hub.devices.sessions.get("cli-dev")?.params.gain !== undefined);
+    const pendingCount = () => ctx.hub.hub.listApprovals().filter((a) => a.status === "pending").length;
+
+    const ok = await cli(ctx.admin, "action", "cli-dev", "calibrate", "--now");
+    expect(ok.code).toBe(0);
+    expect(ok.out).toMatch(/approved/);
+    expect(pendingCount()).toBe(0);
+
+    const set = await cli(ctx.admin, "set", "cli-dev", "motor.limit=25", "--now");
+    expect(set.code).toBe(0);
+    expect(d.values["motor.limit"]).toBe(25);
+
+    // no terminal (a script or an agent's shell): the request stays waiting for approval
+    const out: string[] = [];
+    const noTty = await run(["action", "cli-dev", "calibrate", "--now"], { out: (x) => out.push(x), err: () => {} }, { KNOBWIRE_TOKEN: ctx.admin, KNOBWIRE_API_URL: `http://127.0.0.1:${ctx.hub.apiPort}` });
+    expect(noTty).toBe(3);
+    expect(pendingCount()).toBe(1);
+
+    // a non-admin token cannot approve, so --now cannot run it either
+    const agent = await cli(ctx.agent, "reboot", "cli-dev", "--now");
+    expect(agent.code).toBe(1);
+    expect(agent.err).toMatch(/403/);
+  });
+
   it("parses values", () => {
     expect([parseValue("1.5"), parseValue("true"), parseValue("sine"), parseValue("")]).toEqual([1.5, true, "sine", ""]);
   });

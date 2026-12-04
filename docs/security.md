@@ -12,11 +12,14 @@
   an approval. Only an `admin` token can approve, and an admin may approve its own request so one
   person can use Knobwire alone. Approvals expire after 10 minutes. Exception: a command (reboot,
   or an action marked `confirm`) sent by an admin from the Dashboard runs after the Dashboard asks
-  "are you sure", since that person is the one who would approve it. The same admin token used
-  from the CLI or the API still waits for an approval.
+  "are you sure", since that person is the one who would approve it. In the CLI, `--now` (on
+  `set`, `persist`, `revert`, `rollback`, `action`, `reboot`) does the same: with an admin token,
+  a person types the device id at an interactive terminal and the request is approved and run at
+  once. Without a terminal, or without an admin token, the request waits for an approval as usual.
 - **AI agents** must not get an `admin` token. The MCP server refuses to start with one, and
-  `knobwire approve` asks a person to type the approval id in a terminal. An agent with shell
-  access to an admin token could still get around that, so keep admin tokens away from where agents run.
+  `knobwire approve` and `--now` ask a person to type an id in a terminal. An agent with shell
+  access to an admin token could still get around that (for example by faking a terminal), so
+  keep admin tokens away from where agents run.
 - **Audit log:** param changes, actions, reboots, approvals, device and token changes made through
   the API, and device auth failures are logged with who made them.
 

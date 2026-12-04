@@ -25,6 +25,7 @@ export const USAGE = `usage: knobwire <command> [args] [--json]
   history <id>                            param change history
   rollback <id> <history-id>              restore the value before a change
   action <id> <action> [<arg>=<value> ...]
+  reboot <id>
   logs <id> [--limit N]
   capture start <id> [--metrics a,b] [--duration ms] [--label text]
   capture stop <capture-id>
@@ -34,6 +35,10 @@ export const USAGE = `usage: knobwire <command> [args] [--json]
   csv <capture-id> [--metrics a,b]        CSV to stdout
   approvals                               pending and past approvals
   approve <approval-id> | reject <approval-id>   (needs an admin token)
+
+  --now   with set, persist, revert, rollback, action or reboot: if the Hub asks for an
+          approval, approve it here and run at once. Needs an admin token and a person at
+          an interactive terminal, who types the device id to confirm.
 
 env: KNOBWIRE_API_URL (default http://127.0.0.1:7301), KNOBWIRE_TOKEN`;
 
@@ -65,7 +70,7 @@ function splitFlags(argv: string[]): { pos: string[]; flags: Record<string, stri
     if (a.startsWith("--")) {
       const k = a.slice(2);
       const next = argv[i + 1];
-      if (k === "json" || next === undefined || next.startsWith("--")) flags[k] = true;
+      if (k === "json" || k === "now" || next === undefined || next.startsWith("--")) flags[k] = true;
       else {
         flags[k] = next;
         i++;
@@ -108,10 +113,27 @@ export async function run(argv: string[], io: Io, env: Record<string, string | u
   };
   const print = (data: unknown, human?: () => string) => io.out(json || !human ? JSON.stringify(data, null, 2) : human());
   /** Every command that can wait for approval ends the same way: exit code 3, JSON with --json. */
-  const pending = (data: { approval?: { id: string } | null }): number | null => {
+  const pending = async (data: { approval?: { id: string; kind?: string; target?: string } | null }): Promise<number | null> => {
     if (!data.approval) return null;
+    const a = data.approval;
+    if (flags.now === true) {
+      // Same rule as `approve`: a person at a terminal confirms, so an agent's shell cannot use --now.
+      if (!io.confirm) io.err("--now needs an interactive terminal (a person must confirm); the request is waiting for approval instead.");
+      else {
+        const dev = args[0]!;
+        io.out(`${a.kind ?? "request"} ${a.target ?? ""} on ${dev} needs an approval.`);
+        if (!(await io.confirm(`type the device id (${dev}) to run it now: `, dev))) {
+          await c.req("POST", `/approvals/${enc(a.id)}/reject`).catch(() => {});
+          io.err("not run (request rejected)");
+          return 1;
+        }
+        const r = (await c.req<{ status: string; result?: unknown; error?: unknown }>("POST", `/approvals/${enc(a.id)}/approve`)).data;
+        print(r, () => `${r.status}: ${JSON.stringify(r.result ?? r.error ?? null)}`);
+        return r.status === "approved" ? 0 : 1;
+      }
+    }
     if (json) io.out(JSON.stringify(data, null, 2));
-    else io.out(`approval required: ${data.approval.id} (not run yet; approve with: knobwire approve ${data.approval.id})`);
+    else io.out(`approval required: ${a.id} (not run yet; approve with: knobwire approve ${a.id})`);
     return 3;
   };
 
@@ -143,7 +165,7 @@ export async function run(argv: string[], io: Io, env: Record<string, string | u
       case "set": {
         need(2);
         const { data } = await c.req<{ applied: Record<string, { prev: unknown; value: unknown }>; approval?: { id: string } }>("PUT", `/devices/${enc(args[0]!)}/params`, { values: parseAssignments(args.slice(1)) });
-        const waitS = pending(data);
+        const waitS = await pending(data);
         if (waitS !== null) return waitS;
         print(data, () => Object.entries(data.applied).map(([k, v]) => `${k}: ${JSON.stringify(v.prev)} -> ${JSON.stringify(v.value)}`).join("\n"));
         return 0;
@@ -152,7 +174,7 @@ export async function run(argv: string[], io: Io, env: Record<string, string | u
       case "revert": {
         need(2);
         const { data } = await c.req<{ approval?: { id: string } }>("POST", `/devices/${enc(args[0]!)}/params/${enc(args[1]!)}/${cmd}`);
-        const waitR = pending(data);
+        const waitR = await pending(data);
         if (waitR !== null) return waitR;
         print(data);
         return 0;
@@ -166,7 +188,7 @@ export async function run(argv: string[], io: Io, env: Record<string, string | u
       case "rollback": {
         need(2);
         const { data } = await c.req<{ approval?: { id: string } }>("POST", `/devices/${enc(args[0]!)}/history/${enc(args[1]!)}/rollback`);
-        const waitB = pending(data);
+        const waitB = await pending(data);
         if (waitB !== null) return waitB;
         print(data);
         return 0;
@@ -174,9 +196,17 @@ export async function run(argv: string[], io: Io, env: Record<string, string | u
       case "action": {
         need(2);
         const { data } = await c.req<{ approval?: { id: string } }>("POST", `/devices/${enc(args[0]!)}/actions/${enc(args[1]!)}`, { args: parseAssignments(args.slice(2)) });
-        const waitA = pending(data);
+        const waitA = await pending(data);
         if (waitA !== null) return waitA;
         print(data);
+        return 0;
+      }
+      case "reboot": {
+        need(1);
+        const { data } = await c.req<{ approval?: { id: string }; result?: unknown }>("POST", `/devices/${enc(args[0]!)}/reboot`);
+        const waitR2 = await pending(data);
+        if (waitR2 !== null) return waitR2;
+        print(data, () => "rebooting");
         return 0;
       }
       case "logs": {
