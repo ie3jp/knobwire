@@ -2,10 +2,23 @@ name: arduino
 # Compiles the example sketches for ESP32. This shows that they build, not that they run.
 on:
   push:
-    paths: ["packages/sdk-arduino/**", ".github/workflows/arduino.yml"]
+    branches: [main]
+    paths: ["packages/sdk-arduino/**", "scripts/arduino-library.sh", ".github/workflows/arduino.yml"]
   pull_request:
-    paths: ["packages/sdk-arduino/**", ".github/workflows/arduino.yml"]
+    paths: ["packages/sdk-arduino/**", "scripts/arduino-library.sh", ".github/workflows/arduino.yml"]
 jobs:
+  # the library as Library Manager would get it (scripts/arduino-library.sh)
+  library:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/arduino-library.sh "$RUNNER_TEMP/Knobwire"
+      - run: mv "$RUNNER_TEMP/Knobwire" library-package
+      - uses: arduino/arduino-lint-action@v2
+        with:
+          path: library-package
+          library-manager: submit
+          compliance: specification
   build:
     strategy:
       fail-fast: false
