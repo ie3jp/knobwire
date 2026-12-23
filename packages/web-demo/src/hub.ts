@@ -3,7 +3,9 @@ import { createApi } from "../../hub/src/api.js";
 import { attachLive } from "../../hub/src/live.js";
 import { MockDevice } from "../../mock-device/src/index.js";
 import type { DeviceSchema } from "@knobwire/protocol";
-import { createServer } from "./shims/net.js";
+import { USB_SECRET } from "@knobwire/protocol/serial";
+import { connect, createServer } from "./shims/net.js";
+import { UsbLink, type PortLike } from "./usb.js";
 
 const DEVICE_PORT = 7300;
 const API_PORT = 7301;
@@ -81,6 +83,7 @@ export interface DemoHub {
   app: { fetch: (req: Request) => Response | Promise<Response> };
   apiPort: number;
   token: string;
+  usb: UsbLink;
 }
 
 export async function startDemoHub(): Promise<DemoHub> {
@@ -104,5 +107,13 @@ export async function startDemoHub(): Promise<DemoHub> {
     sampler: sensorModel(),
   });
   dev.start();
-  return { hub, app, apiPort: API_PORT, token };
+  const serial = (globalThis.navigator as { serial?: { requestPort(): Promise<PortLike> } }).serial;
+  const usb = new UsbLink({
+    ...(serial ? { requestPort: () => serial.requestPort() } : {}),
+    dial: (id) => {
+      if (!hub.store.getDevice(id)) hub.store.addDeviceWithSecret(id, USB_SECRET);
+      return connect(DEVICE_PORT, hub.devices.path);
+    },
+  });
+  return { hub, app, apiPort: API_PORT, token, usb };
 }

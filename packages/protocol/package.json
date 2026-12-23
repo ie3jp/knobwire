@@ -12,6 +12,10 @@
     "./crypto": {
       "types": "./src/crypto.ts",
       "default": "./src/crypto.ts"
+    },
+    "./serial": {
+      "types": "./src/serial.ts",
+      "default": "./src/serial.ts"
     }
   },
   "scripts": {

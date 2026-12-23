@@ -47,6 +47,26 @@ The Hub sends a WS ping every `heartbeat_ms` (default 15 s). After two unanswere
 device is disconnected and marked offline. Devices reconnect with exponential backoff plus
 jitter (the reference uses 1 s → 30 s) and redo the whole handshake.
 
+## Serial link (USB or UART)
+The same messages, without a network. Shared code: `packages/protocol/src/serial.ts` and
+`packages/sdk-arduino/src/knobwire/serial_link.*`. The browser version of the Hub uses it
+(`packages/web-demo/src/usb.ts`); the installed Hub does not support serial ports yet.
+
+```
+frame   = RS payload US crc LF        RS = 0x1E, US = 0x1F, LF = 0x0A
+payload = a protocol v1 message       starts with "{"
+        | a link control word         starts with "!"
+crc     = CRC-16/CCITT-FALSE of the payload bytes, 4 lowercase hex digits
+```
+- Bytes outside frames are text the sketch or the boot ROM prints. They are ignored, never parsed.
+- A new RS always starts a new frame. Frames that are damaged or too large are dropped.
+- Control words: `!ping`, `!pong`, `!close <code> [reason]` (the close codes above).
+- A serial port has no connect or disconnect, so a `hello` always starts a new connection. The
+  device repeats it every 2 s until it gets a `welcome`, and starts over after 45 s without traffic.
+- A device that sets no secret uses a fixed, public one (`USB_SECRET`), because holding the cable is
+  the permission. Never accept that secret over the network.
+- At 115200 baud the link carries about 11.5 kB/s.
+
 ## Backpressure
 - Device: bounded per-metric buffers. On overflow it drops samples and reports them in `drop` (the Arduino SDK drops the newest sample, which keeps its ring lock-free; the Mock Device drops the oldest). Samples whose send failed are reported in `drop` too.
 - Hub: refuses new RPCs with `device_busy` when the socket's send buffer exceeds 1 MiB.

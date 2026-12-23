@@ -8,15 +8,14 @@
 #include <esp_idf_version.h>
 #include <esp_timer.h>
 
-#if __has_include(<esp_websocket_client.h>)
-#include <esp_websocket_client.h>
-#else
-#error "esp_websocket_client.h not found. Knobwire needs the ESP-IDF websocket client (bundled with arduino-esp32 2.x; see README for 3.x)."
-#endif
-
 #include <string>
 
 #include "../Knobwire.h"
+#include "serial_link.h"
+
+#if defined(KNOBWIRE_HAS_WEBSOCKET)
+#include <esp_websocket_client.h>  // bundled with arduino-esp32 2.x, not with 3.x and later
+#endif
 
 knobwire::Esp32Device Knobwire;
 
@@ -49,6 +48,46 @@ bool Esp32Platform::load(const char* key, double* v) {
 }
 bool Esp32Platform::save(const char* key, double v) { return openPrefs() && prefs.putDouble(key, v) == sizeof(double); }
 void Esp32Platform::reboot() { esp_restart(); }
+
+namespace {
+/** Adapts an Arduino Stream (Serial, Serial1, ...) to the link. */
+class StreamIO : public ByteStream {
+ public:
+  explicit StreamIO(Stream& s) : s_(s) {}
+  int read() override { return s_.read(); }
+  size_t write(const uint8_t* d, size_t n) override { return s_.write(d, n); }
+  size_t writable() override {
+    int n = s_.availableForWrite();
+    return n > 0 ? (size_t)n : 0;
+  }
+
+ private:
+  Stream& s_;
+};
+}  // namespace
+
+bool Esp32Device::start(Stream& port, Config cfg) {
+  static char id[16];
+  if (!cfg.deviceId) {
+    uint64_t mac = ESP.getEfuseMac();  // byte 0 of the MAC address is the lowest byte
+    snprintf(id, sizeof id, "esp32-%02x%02x%02x", (unsigned)(mac >> 24 & 0xff), (unsigned)(mac >> 32 & 0xff), (unsigned)(mac >> 40 & 0xff));
+    cfg.deviceId = id;
+  }
+  if (!cfg.secret) cfg.secret = USB_SECRET;
+#if defined(ARDUINO_BOARD)
+  if (!cfg.board) cfg.board = ARDUINO_BOARD;
+#endif
+  if (!begin(cfg)) return false;
+  if (!link_) link_ = new SerialLink(*this, *new StreamIO(port));  // live as long as the sketch
+  return true;
+}
+
+void Esp32Device::update() {
+  if (link_) link_->poll();
+  Core::update();
+}
+
+#if defined(KNOBWIRE_HAS_WEBSOCKET)
 
 namespace {
 
@@ -142,6 +181,7 @@ bool Esp32Device::start(const Config& cfg, const char* hubUrl, const NetOptions&
   if (esp_websocket_client_start(net.tx.h) != ESP_OK) return false;
   return xTaskCreatePinnedToCore(netTask, "knobwire", opt.stackBytes, &net, opt.priority, nullptr, opt.core) == pdPASS;
 }
+#endif  // KNOBWIRE_HAS_WEBSOCKET
 
 }  // namespace knobwire
 #endif

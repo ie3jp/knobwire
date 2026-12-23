@@ -5,8 +5,10 @@
   import { route } from "../lib/router.svelte";
   import type { DeviceSummary } from "../lib/types";
   import DeviceRow from "../components/DeviceRow.svelte";
+  import UsbConnect from "../components/UsbConnect.svelte";
   import LangSwitch from "../components/LangSwitch.svelte";
   import { sampleSketch } from "../lib/sample";
+  import type {} from "../lib/usb";
 
   const code = $derived(route.query.get("code") ?? "");
   type SetupInfo = { needed: boolean; claimable: boolean; local?: boolean; device?: { port: number; path: string } | null };
@@ -163,6 +165,8 @@
         </form>
       </details>
     </section>
+  {:else if window.knobwireUsb}
+    <UsbConnect usb={window.knobwireUsb} />
   {:else}
     <div class="hero">
       <h1>{step === 3 ? tr("All set") : tr("Connect a Device")}</h1>

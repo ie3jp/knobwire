@@ -1,0 +1,33 @@
+name: arduino
+# Compiles the example sketches for ESP32. This shows that they build, not that they run.
+on:
+  push:
+    paths: ["packages/sdk-arduino/**", ".github/workflows/arduino.yml"]
+  pull_request:
+    paths: ["packages/sdk-arduino/**", ".github/workflows/arduino.yml"]
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { core: 2.0.17, examples: "Usb Basic SensorFilter" }
+          - { core: 3.3.9, examples: "Usb" }
+          - { core: 4.0.0, examples: "Usb" }
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@${{ matrix.core }}
+      - run: |
+          cp packages/sdk-arduino/examples/Basic/secrets.example.h packages/sdk-arduino/examples/Basic/secrets.h
+          for e in ${{ matrix.examples }}; do
+            for board in esp32:esp32:esp32 esp32:esp32:esp32s3:CDCOnBoot=cdc; do
+              echo "== $e on $board"
+              arduino-cli compile --warnings all --library packages/sdk-arduino --fqbn "$board" "packages/sdk-arduino/examples/$e"
+            done
+          done
