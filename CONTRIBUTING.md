@@ -78,6 +78,16 @@ git commit -s
 
 This adds `Signed-off-by: Your Name <you@example.com>`.
 
+## Releasing the Arduino library
+
+1. Raise `version` in `packages/sdk-arduino/library.properties` and merge it to `main`.
+2. On `main`, run `scripts/arduino-library.sh --tag`, then push the tag it names.
+
+The first time only, add `https://github.com/ie3jp/knobwire` to `repositories.txt` in
+[arduino/library-registry](https://github.com/arduino/library-registry) with a pull request. The
+newest tag of this repository must be an `arduino-` tag then. Library Manager picks up later tags by
+itself. The library's name can't be changed after that.
+
 ## Licenses of contributions
 
 Contributions to `packages/sdk-arduino` are licensed under MIT. All other contributions are
