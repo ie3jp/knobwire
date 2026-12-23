@@ -75,8 +75,17 @@ describe.skipIf(!hasCxx)("C++ SDK core on the host", () => {
       "host/unit_test.cpp", "src/knobwire/core.cpp", "src/knobwire/json.cpp", "src/knobwire/sha256.cpp"], { cwd: SDK, stdio: "inherit" });
   }, 120_000);
 
+  it("passes the serial link unit tests", () => {
+    const bin = join(dir, "serial_link_test");
+    execFileSync(process.env.CXX ?? "g++", ["-std=c++17", "-O1", "-Wall", "-Wextra", "-Werror", "-pthread", "-o", bin,
+      "host/serial_link_test.cpp", "src/knobwire/core.cpp", "src/knobwire/json.cpp", "src/knobwire/sha256.cpp", "src/knobwire/serial_link.cpp"], { cwd: SDK, stdio: "inherit" });
+    const r = spawnSync(bin, { encoding: "utf8" });
+    expect(r.stdout).toContain("ALL OK");
+    expect(r.status).toBe(0);
+  });
+
   it("core compiles as C++11 (arduino-esp32 2.x builds with -std=gnu++11)", () => {
-    for (const f of ["src/knobwire/core.cpp", "src/knobwire/json.cpp", "src/knobwire/sha256.cpp"])
+    for (const f of ["src/knobwire/core.cpp", "src/knobwire/json.cpp", "src/knobwire/sha256.cpp", "src/knobwire/serial_link.cpp"])
       execFileSync(process.env.CXX ?? "g++", ["-std=gnu++11", "-Wall", "-Wextra", "-Werror", "-fsyntax-only", f], { cwd: SDK });
   });
 

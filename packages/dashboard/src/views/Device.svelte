@@ -4,6 +4,7 @@
   import { poll } from "../lib/poll.svelte";
   import { ago, num, val } from "../lib/format";
   import type { DeviceDetail, DeviceSchema } from "../lib/types";
+  import UsbButton from "../components/UsbButton.svelte";
   import Live from "./Live.svelte";
   import Labels from "./Labels.svelte";
   import Tune from "./Tune.svelte";
@@ -67,6 +68,7 @@
     {/if}
     {#if schema}
       <span class="grow"></span>
+      {#if window.knobwireUsb}<UsbButton usb={window.knobwireUsb} {id} online={detail.data.online} />{/if}
       <details class="acts" bind:open={actOpen}>
         <summary class="btn small">{tr("Commands")}</summary>
         <div class="pop"><Actions {id} {schema} online={!!detail.data?.online} compact /></div>
@@ -127,5 +129,11 @@
   .acts { position: relative; align-self: center; }
   .pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 25; width: min(380px, calc(100vw - 32px)); max-height: 75vh; overflow: auto; padding: var(--sp-2); background: var(--panel); border-radius: var(--r-lg); box-shadow: var(--shadow-pop); }
   .title h1 { margin: 0; }
-  .state { font-size: var(--fs-sm); color: var(--muted); }
+  .title :global(button) { align-self: center; }
+  .state { font-size: var(--fs-sm); color: var(--muted); white-space: nowrap; }
+  /* phones: the name on its own line, so neither it nor the buttons wrap */
+  @media (max-width: 600px) {
+    .title { flex-wrap: wrap; row-gap: var(--sp-2); align-items: center; }
+    .title h1 { flex: 1 0 100%; min-width: 0; overflow-wrap: anywhere; }
+  }
 </style>

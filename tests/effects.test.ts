@@ -10,6 +10,9 @@ const W = { beforeMs: 600, settleMs: 100, afterMs: 600 };
 async function online() {
   ctx = await setup({ effectWindows: W });
   const d = ctx.device({ deviceId: "fx", sampleHz: 200, channels: 1 });
+  // Three whole periods in each window, so the mean does not depend on when the change lands. At the
+  // default 1 Hz the 600 ms mean moves by up to 0.0505, just over the tolerance of 0.05 used below.
+  d.values.freq_hz = 5;
   d.start();
   await waitFor(() => d.connected && ctx.hub.hub.devices.sessions.get("fx")?.params.gain !== undefined);
   await sleep(W.beforeMs + 100); // a full "before" window of data

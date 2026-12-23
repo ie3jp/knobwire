@@ -3,7 +3,15 @@ import { createApi } from "../../hub/src/api.js";
 import { attachLive } from "../../hub/src/live.js";
 import { MockDevice } from "../../mock-device/src/index.js";
 import type { DeviceSchema } from "@knobwire/protocol";
-import { createServer } from "./shims/net.js";
+import { USB_SECRET } from "@knobwire/protocol/serial";
+import { connect, createServer } from "./shims/net.js";
+import { UsbLink, type PortLike } from "./usb.js";
+
+/** Databases kept between visits (persist.ts). */
+export const HUB_DB = "hub.db";
+export const LOGS_DB = "logs.db";
+/** Long logs are held in the page's memory and saved as a whole, so far less than an installed Hub. */
+const LONGLOG_MAX_BYTES = 64 * 1024 ** 2;
 
 const DEVICE_PORT = 7300;
 const API_PORT = 7301;
@@ -81,17 +89,26 @@ export interface DemoHub {
   app: { fetch: (req: Request) => Response | Promise<Response> };
   apiPort: number;
   token: string;
+  usb: UsbLink;
 }
 
 export async function startDemoHub(): Promise<DemoHub> {
-  const hub = new Hub({ dbPath: ":memory:", device: { host: "127.0.0.1", port: DEVICE_PORT } });
+  // The archive (the charts' past, reduced) stays in memory: it would be most of the saved data.
+  const hub = new Hub({
+    dbPath: HUB_DB,
+    archive: { path: ":memory:" },
+    longlog: { path: LOGS_DB, maxBytes: LONGLOG_MAX_BYTES },
+    device: { host: "127.0.0.1", port: DEVICE_PORT },
+  });
   await hub.start();
   const app = createApi(hub, { device: { port: DEVICE_PORT, path: hub.devices.path } });
   const api = createServer();
   await new Promise<void>((r) => api.listen(API_PORT, "127.0.0.1", r));
   attachLive(api as never, hub);
-  const { token } = hub.store.createToken("Demo browser", ["admin"]);
-  const secret = hub.store.addDevice("sensor-01", "Sensor (simulated)");
+  // the saved database keeps only the hash of the previous visit's token: replace it
+  for (const t of hub.store.listTokens()) hub.store.revokeToken(t.id);
+  const { token } = hub.store.createToken("This browser", ["admin"]);
+  const secret = hub.store.deviceSecret("sensor-01") ?? hub.store.addDevice("sensor-01", "Sensor (simulated)");
   backfill(hub, "sensor-01", HISTORY_MS);
   const dev = new MockDevice({
     url: `ws://127.0.0.1:${DEVICE_PORT}${hub.devices.path}`,
@@ -104,5 +121,13 @@ export async function startDemoHub(): Promise<DemoHub> {
     sampler: sensorModel(),
   });
   dev.start();
-  return { hub, app, apiPort: API_PORT, token };
+  const serial = (globalThis.navigator as { serial?: { requestPort(): Promise<PortLike>; getPorts(): Promise<PortLike[]> } }).serial;
+  const usb = new UsbLink({
+    ...(serial ? { requestPort: () => serial.requestPort(), getPorts: () => serial.getPorts() } : {}),
+    dial: (id) => {
+      if (!hub.store.getDevice(id)) hub.store.addDeviceWithSecret(id, USB_SECRET);
+      return connect(DEVICE_PORT, hub.devices.path);
+    },
+  });
+  return { hub, app, apiPort: API_PORT, token, usb };
 }

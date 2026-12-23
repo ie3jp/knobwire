@@ -5,8 +5,10 @@
   import { route } from "../lib/router.svelte";
   import type { DeviceSummary } from "../lib/types";
   import DeviceRow from "../components/DeviceRow.svelte";
+  import UsbConnect from "../components/UsbConnect.svelte";
   import LangSwitch from "../components/LangSwitch.svelte";
   import { sampleSketch } from "../lib/sample";
+  import type {} from "../lib/usb";
 
   const code = $derived(route.query.get("code") ?? "");
   type SetupInfo = { needed: boolean; claimable: boolean; local?: boolean; device?: { port: number; path: string } | null };
@@ -124,7 +126,7 @@
   const mcpCmd = $derived(agentToken ? `claude mcp add knobwire -e KNOBWIRE_TOKEN=${agentToken} -- npx tsx <knobwire>/packages/mcp/src/cli.ts` : "");
 </script>
 
-<div class="wrap">
+<div class="wrap" class:wide={!!auth.token && !!window.knobwireUsb}>
   {#if !auth.token}
     <!-- Not connected: say what this is and give one way in. -->
     <section class="connect">
@@ -163,6 +165,8 @@
         </form>
       </details>
     </section>
+  {:else if window.knobwireUsb}
+    <UsbConnect usb={window.knobwireUsb} />
   {:else}
     <div class="hero">
       <h1>{step === 3 ? tr("All set") : tr("Connect a Device")}</h1>
@@ -244,6 +248,7 @@
 <style>
   .lang { display: flex; justify-content: flex-end; margin-bottom: var(--sp-3, 12px); }
   .wrap { max-width: 560px; margin: 40px auto; }
+  .wrap.wide { max-width: none; margin: 0; }
   @media (max-width: 600px) { .wrap { margin-top: 8px; } .connect { margin-top: 16px; } }
   .connect { margin-top: 48px; }
   .connect h1 { font-size: var(--fs-xl); margin-bottom: 10px; }

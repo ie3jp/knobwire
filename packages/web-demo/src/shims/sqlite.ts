@@ -1,6 +1,7 @@
 /**
  * better-sqlite3 on top of sql.js (SQLite compiled to WebAssembly), only the API the Hub uses:
- * prepare().run/get/all with positional parameters, exec, pragma, transaction. In-memory only.
+ * prepare().run/get/all with positional parameters, exec, pragma, transaction. Databases live in memory; those with a
+ * file name can be loaded from and exported to bytes (persist.ts).
  */
 import { Buffer } from "buffer";
 import type { Database as SqlDb, SqlJsStatic, SqlValue } from "sql.js";
@@ -10,6 +11,15 @@ let SQL: SqlJsStatic | null = null;
 export function useSqlJs(s: SqlJsStatic): void {
   SQL = s;
 }
+
+const saved = new Map<string, Uint8Array>();
+const opened = new Map<string, Database>();
+/** The bytes a named database starts from. Call before the Hub opens it. */
+export function preload(name: string, bytes: Uint8Array): void {
+  saved.set(name, bytes);
+}
+/** The open databases that have a file name. */
+export const named = (): ReadonlyMap<string, Database> => opened;
 
 type Row = Record<string, unknown>;
 const norm = (v: unknown): SqlValue => {
@@ -27,6 +37,7 @@ class Statement {
   constructor(
     private readonly db: SqlDb,
     private readonly sql: string,
+    private readonly wrote: () => void,
   ) {}
   private bindArgs(args: unknown[]): SqlValue[] {
     const flat = args.length === 1 && Array.isArray(args[0]) ? (args[0] as unknown[]) : args;
@@ -35,6 +46,7 @@ class Statement {
   run(...args: unknown[]) {
     this.db.run(this.sql, this.bindArgs(args));
     const changes = this.db.getRowsModified();
+    if (changes > 0) this.wrote();
     const id = this.db.exec("SELECT last_insert_rowid()")[0]?.values[0]?.[0] ?? 0;
     return { changes, lastInsertRowid: Number(id) };
   }
@@ -63,19 +75,34 @@ class Statement {
 export default class Database {
   private readonly db: SqlDb;
   private depth = 0;
-  constructor(_path?: string) {
+  /** goes up with every write, so persist.ts can tell what needs saving */
+  version = 0;
+  private readonly pragmas = new Set<string>();
+  constructor(path?: string) {
     if (!SQL) throw new Error("sql.js is not loaded yet");
-    this.db = new SQL.Database();
+    const name = path && path !== ":memory:" ? path : null;
+    this.db = new SQL.Database(name ? saved.get(name) : undefined);
+    if (name) opened.set(name, this);
+  }
+  /** The database as a SQLite file; null inside a transaction. */
+  export(): Uint8Array | null {
+    if (this.depth > 0) return null;
+    const bytes = this.db.export();
+    // sql.js closes and reopens the database to export it, which resets connection settings
+    for (const p of this.pragmas) this.db.exec(`PRAGMA ${p}`);
+    return bytes;
   }
   prepare(sql: string): Statement {
-    return new Statement(this.db, sql);
+    return new Statement(this.db, sql, () => void this.version++);
   }
   exec(sql: string): this {
     this.db.exec(sql);
+    this.version++;
     return this;
   }
   pragma(src: string, opts?: { simple?: boolean }): unknown {
     if (/journal_mode|synchronous/i.test(src)) return opts?.simple ? "memory" : [];
+    if (/^foreign_keys\s*=/i.test(src)) this.pragmas.add(src);
     const res = this.db.exec(`PRAGMA ${src}`);
     const cols = res[0]?.columns ?? [];
     const rows = (res[0]?.values ?? []).map((v) => Object.fromEntries(cols.map((c, i) => [c, v[i]])));

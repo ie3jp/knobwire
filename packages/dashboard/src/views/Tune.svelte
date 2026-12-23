@@ -530,7 +530,7 @@
       <h2 class="grp">{tr("Charts")}</h2>
       {#if behind > 0}
         <span class="hist small" title={tr("Drag or scroll to move back and forth")}>{tr("Showing {t} ago", { t: ago(behind) })}</span>
-      {:else}
+      {:else if online}
         <span class="live small"><span class="dot" class:on={live.conn === "open"}></span>{live.conn === "open" ? tr("Live") : tr("Connecting…")}</span>
       {/if}
       <span class="grow"></span>
@@ -621,7 +621,7 @@
   .split.shift { padding-right: max(0px, calc(min(380px, 100vw) - (100vw - 1264px) / 2 - 32px)); }
   .grp { font-size: var(--fs-md); font-weight: 600; color: var(--text); margin: 0 0 var(--sp-3); }
   .bar-head .grp { margin: 0 var(--sp-2) 0 0; }
-  .actions { display: flex; align-items: center; gap: var(--sp-2); min-height: 40px; margin-top: var(--sp-3); }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-height: 40px; margin-top: var(--sp-3); }
   .menu { min-width: 240px; max-height: 70vh; overflow: auto; }
   .menu .cap.sep { margin-top: 14px; }
   .menu .quiet summary { list-style: none; cursor: pointer; padding: 4px 10px; font-size: var(--fs-sm); color: var(--faint); }
@@ -671,5 +671,9 @@
   @media (max-width: 900px) {
     .side { order: 2; }
     .main { order: 1; }
+  }
+  @media (max-width: 600px) {
+    .bar-head { flex-wrap: wrap; }
+    .bar-head .grp { display: none; } /* the live state and the charts say it */
   }
 </style>
