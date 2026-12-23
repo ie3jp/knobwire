@@ -146,6 +146,9 @@ describe.skipIf(!hasCxx)("the C++ SDK over USB", () => {
     proc.stdout!.on("data", (d) => (out += d));
     await waitFor(() => /"path":"[^"]+"/.test(out));
     fd = openSync(/"path":"([^"]+)"/.exec(out)![1]!, constants.O_RDWR | constants.O_NOCTTY | constants.O_NONBLOCK);
+    // A serial port passes bytes unchanged. On macOS the pseudo-terminal starts in line mode, which
+    // echoes and turns LF into CR LF, and the device can't change that before this end is open.
+    expect(spawnSync("stty", ["raw", "-echo"], { stdio: [fd, "ignore", "inherit"] }).status).toBe(0);
     const port = new FakePort();
     port.onData = (b) => void writeSync(fd, b);
     link = new UsbLink({
