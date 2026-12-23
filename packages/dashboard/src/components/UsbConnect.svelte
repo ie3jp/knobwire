@@ -7,18 +7,17 @@
 
   let { usb }: { usb: UsbHost } = $props();
   let s = $state<UsbStatus>({ state: "idle" });
-  let asked = false;
+  let again = $state(false);
+  let shown = false;
   $effect(() =>
     usb.subscribe((v) => {
+      // straight to tuning when a device connects here, but not when coming back to this page
+      if (shown && v.state === "connected" && s.state !== "connected") location.hash = `#/device/${enc(v.deviceId)}/tune`;
+      shown = true;
       s = v;
-      // straight to tuning, but only after pressing the button here, not when coming back to this page
-      if (v.state === "connected" && asked) location.hash = `#/device/${enc(v.deviceId)}/tune`;
+      if (v.state === "idle" || v.state === "failed") void usb.canReconnect().then((y) => (again = y));
     }),
   );
-  function connect() {
-    asked = true;
-    void usb.connect();
-  }
   const lines = `#include <Knobwire.h>\n\n// setup()\nSerial.begin(115200);\nKnobwire.param("alpha", &alpha).range(0, 1);\nsmoothed = &Knobwire.metric("smoothed").rate(100);\nKnobwire.start(Serial);\n\n// loop()\nsmoothed->push(filtered);\nKnobwire.update();`;
   let copied = $state(false);
   async function copy() {
@@ -32,63 +31,78 @@
   }
 </script>
 
-<h1>{tr("Connect a Device by USB")}</h1>
-<p class="lead">{tr("The device talks to this page over the USB cable. Nothing is installed, and the readings stay in this browser. They are cleared when you reload the page.")}</p>
-
-{#if s.state === "connected"}
-  <p>{tr("{id} is connected.", { id: s.deviceId })}</p>
-  <div class="row"><a class="btn" href={`#/device/${enc(s.deviceId)}/tune`}>{tr("Tune")}</a><button onclick={() => usb.disconnect()}>{tr("Disconnect")}</button></div>
-{:else}
-  <h2>{tr("1. Add Knobwire to your sketch and flash it")}</h2>
-  <pre class="mono">{lines}</pre>
-  <p class="small faint">{tr("Works on ESP32 boards. If the board has native USB (ESP32-S3, C3 and others), set USB CDC On Boot to Enabled in the Arduino IDE.")} <a href="https://github.com/ie3jp/knobwire/tree/main/packages/sdk-arduino" target="_blank" rel="noopener">{tr("Arduino library")}</a></p>
-  <details class="small">
-    <summary>{tr("Complete Sample Sketch")}</summary>
-    <div class="code">
-      <button class="copy small ghost" onclick={copy}>{copied ? tr("Copied") : tr("Copy")}</button>
-      <pre class="mono tall">{sketch}</pre>
-    </div>
-  </details>
-
-  <h2>{tr("2. Connect the cable and choose the port")}</h2>
-  {#if !usb.supported}
-    <p>{tr("This browser can’t use USB devices. Open this page in Chrome, Edge or Firefox (151 or later) on a computer.")}</p>
-  {:else if s.state === "opening" || s.state === "waiting"}
-    <div class="row"><span class="muted">{tr("Waiting for the device to connect…")}</span><button onclick={() => usb.disconnect()} disabled={s.state === "opening"}>{tr("Cancel")}</button></div>
-    {#if s.state === "waiting" && s.silent}
-      <p>{tr("The port is open, but no Knobwire device has answered. Check these:")}</p>
-      <ul>
-        <li>{tr("You chose this board’s port")}</li>
-        <li>{tr("The sketch calls Serial.begin(115200) and Knobwire.start(Serial), and loop() calls Knobwire.update()")}</li>
-        <li>{tr("USB CDC On Boot is Enabled, if the board has native USB")}</li>
-      </ul>
-    {/if}
-  {:else}
-    <button class="primary" onclick={connect}>{tr("Choose Port…")}</button>
-    {#if s.state === "failed"}
-      <div class="err">
-        {#if s.why === "busy"}{tr("Couldn’t open the port. If the Serial Monitor or another program is using it, close that and try again.")}
-        {:else if s.why === "wrong_secret"}{tr("The device uses a different secret. Remove cfg.deviceId and cfg.secret from the sketch, or give the device another ID.")}
-        {:else if s.why === "lost"}{tr("The connection to the device was lost. Check the cable and connect again.")}
-        {:else}{tr("Couldn’t connect ({detail}).", { detail: s.detail ?? "" })}{/if}
+<h1>{tr("Connect by USB")}</h1>
+<div class="split">
+  <aside class="pane" aria-label={tr("Connection")}>
+    {#if s.state === "connected"}
+      <p class="st"><span class="dot on"></span>{tr("{id} is connected.", { id: s.deviceId })}</p>
+      <div class="acts"><a class="btn primary" href={`#/device/${enc(s.deviceId)}/tune`}>{tr("Tune")}</a><button onclick={() => usb.disconnect()}>{tr("Disconnect USB")}</button></div>
+      <p class="small faint">{tr("To flash the board, disconnect first so that the port is free.")}</p>
+    {:else if !usb.supported}
+      <p>{tr("This browser can’t use USB devices. Open this page in Chrome, Edge or Firefox (151 or later) on a computer.")}</p>
+    {:else if s.state === "opening" || s.state === "waiting"}
+      <p role="status">{tr("Waiting for the device to connect…")}</p>
+      <div class="acts"><button onclick={() => usb.disconnect()} disabled={s.state === "opening"}>{tr("Cancel")}</button></div>
+      {#if s.state === "waiting" && s.silent}
+        <p>{tr("The port is open, but no Knobwire device has answered. Check these:")}</p>
+        <ul>
+          <li>{tr("You chose this board’s port")}</li>
+          <li>{tr("The sketch calls Serial.begin(115200) and Knobwire.start(Serial), and loop() calls Knobwire.update()")}</li>
+          <li>{tr("USB CDC On Boot is Enabled, if the board has native USB")}</li>
+        </ul>
+      {/if}
+    {:else}
+      {#if s.state === "failed"}
+        <div class="err" role="alert">
+          {#if s.why === "busy"}{tr("Couldn’t open the port. If the Serial Monitor or another program is using it, close that and try again.")}
+          {:else if s.why === "wrong_secret"}{tr("The device uses a different secret. Remove cfg.deviceId and cfg.secret from the sketch, or give the device another ID.")}
+          {:else if s.why === "lost"}{tr("The connection to the device was lost. Check the cable and connect again.")}
+          {:else}{tr("Couldn’t connect ({detail}).", { detail: s.detail ?? "" })}{/if}
+        </div>
+      {:else}
+        <p>{tr("Connect a board running Knobwire to this computer with a USB cable.")}</p>
+      {/if}
+      <div class="acts">
+        {#if again}
+          <button class="primary" onclick={() => usb.connect({ again: true })}>{tr("Reconnect")}</button>
+          <button onclick={() => usb.connect()}>{tr("Choose Another Port…")}</button>
+        {:else}
+          <button class="primary" onclick={() => usb.connect()}>{tr("Choose Port…")}</button>
+        {/if}
       </div>
     {/if}
-  {/if}
-{/if}
+    <p class="small faint">{tr("Nothing is installed, and the readings stay in this browser.")}</p>
+  </aside>
+
+  <section class="main">
+    <h2>{tr("If the board doesn’t have Knobwire yet")}</h2>
+    <p>{tr("Add these lines to your sketch and flash the board.")} <a href="https://github.com/ie3jp/knobwire/tree/main/packages/sdk-arduino" target="_blank" rel="noopener">{tr("Get the Arduino library")}</a></p>
+    <pre class="mono">{lines}</pre>
+    <details>
+      <summary>{tr("Complete Sample Sketch")}</summary>
+      <div class="code">
+        <button class="copy small" onclick={copy}>{copied ? tr("Copied") : tr("Copy")}</button>
+        <pre class="mono tall">{sketch}</pre>
+      </div>
+    </details>
+    <p class="small faint">{tr("Works on ESP32 boards. If the board has native USB (ESP32-S3, C3 and others), set USB CDC On Boot to Enabled in the Arduino IDE.")}</p>
+  </section>
+</div>
 
 <style>
-  h1 { margin-bottom: 8px; }
-  h2 { font-size: var(--fs-md); margin: 28px 0 10px; }
-  .lead { color: var(--muted); line-height: 1.7; margin: 0 0 8px; }
-  p, ul { line-height: 1.7; }
-  p.small { margin: 8px 0; }
-  ul { padding-left: 20px; margin: 4px 0 0; }
-  .row { display: flex; align-items: center; gap: var(--sp-4); }
-  .btn { display: inline-block; padding: 8px 16px; border-radius: var(--r-md); background: var(--accent-strong); color: #fff; }
+  h1 { margin-bottom: var(--sp-5); }
+  .main { min-width: 0; max-width: 720px; }
+  .main h2 { margin: var(--sp-5) 0 var(--sp-1); }
+  p, ul { line-height: 1.7; margin: 0 0 var(--sp-3); }
+  ul { padding-left: var(--sp-5); }
+  .pane > :last-child { margin: var(--sp-5) 0 0; }
+  .st { overflow-wrap: anywhere; }
+  .acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-4) 0; }
   .btn:hover { text-decoration: none; }
-  .err { margin-top: 12px; }
-  .code { position: relative; margin-top: 8px; }
-  .copy { position: absolute; top: 6px; right: 6px; }
-  pre { margin: 0; padding: 12px 14px; background: var(--code-bg); border-radius: var(--r-md); overflow-x: auto; white-space: pre; font-size: var(--fs-sm); }
-  pre.tall { max-height: 360px; overflow-y: auto; padding-top: 40px; }
+  .err { line-height: 1.7; }
+  details { margin: var(--sp-3) 0; }
+  .code { position: relative; margin-top: var(--sp-2); }
+  .copy { position: absolute; top: var(--sp-2); right: var(--sp-2); }
+  pre { margin: 0; padding: var(--sp-4); background: var(--code-bg); border-radius: var(--r-md); overflow-x: auto; white-space: pre; font-size: var(--fs-sm); }
+  pre.tall { max-height: 420px; overflow-y: auto; }
 </style>

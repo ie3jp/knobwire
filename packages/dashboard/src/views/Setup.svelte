@@ -126,7 +126,7 @@
   const mcpCmd = $derived(agentToken ? `claude mcp add knobwire -e KNOBWIRE_TOKEN=${agentToken} -- npx tsx <knobwire>/packages/mcp/src/cli.ts` : "");
 </script>
 
-<div class="wrap">
+<div class="wrap" class:wide={!!auth.token && !!window.knobwireUsb}>
   {#if !auth.token}
     <!-- Not connected: say what this is and give one way in. -->
     <section class="connect">
@@ -248,6 +248,7 @@
 <style>
   .lang { display: flex; justify-content: flex-end; margin-bottom: var(--sp-3, 12px); }
   .wrap { max-width: 560px; margin: 40px auto; }
+  .wrap.wide { max-width: none; margin: 0; }
   @media (max-width: 600px) { .wrap { margin-top: 8px; } .connect { margin-top: 16px; } }
   .connect { margin-top: 48px; }
   .connect h1 { font-size: var(--fs-xl); margin-bottom: 10px; }

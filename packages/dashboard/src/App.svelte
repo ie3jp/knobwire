@@ -97,9 +97,10 @@
   main { max-width: 1264px; margin: 0 auto; padding: var(--sp-6) var(--sp-8) 60px; }
   nav a, .settings { white-space: nowrap; }
   @media (max-width: 600px) {
-    header { padding: 0 16px; gap: var(--sp-3); }
+    header { padding: 0 16px; gap: var(--sp-2); }
+    .logo { letter-spacing: 0.06em; }
     nav { gap: 0; }
-    nav a { padding: 6px 8px; }
+    nav a { padding: 6px; }
     main { padding: 20px 16px 48px; }
   }
 </style>

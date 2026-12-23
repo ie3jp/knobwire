@@ -17,6 +17,7 @@
   };
 </script>
 
+<div class="scroll">
 <table>
   <thead><tr>{#if selectable}<th></th>{/if}<th>ID</th><th>{tr("Label")}</th><th>{tr("Device")}</th><th>{tr("Status")}</th><th>{tr("Start")}</th><th class="num">{tr("Length")}</th><th>{tr("Quality")}</th><th>{tr("Metrics")}</th><th></th></tr></thead>
   <tbody>
@@ -47,3 +48,10 @@
     {/each}
   </tbody>
 </table>
+</div>
+
+<style>
+  /* phones: the table scrolls inside its own width instead of widening the page */
+  .scroll { overflow-x: auto; }
+  th { white-space: nowrap; }
+</style>

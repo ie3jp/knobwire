@@ -15,13 +15,27 @@ export interface UsbHost {
   readonly supported: boolean;
   /** Calls `fn` now and on every change; returns the unsubscribe function. */
   subscribe(fn: (s: UsbStatus) => void): () => void;
-  /** Asks the person to choose a port, so call it from a click. */
-  connect(): Promise<void>;
+  /** True when a port allowed earlier can be opened again without choosing it. */
+  canReconnect(): Promise<boolean>;
+  /**
+   * Asks the person to choose a port, so call it from a click. With `again`, opens the port used
+   * before if there is exactly one candidate, and asks only when there isn't.
+   */
+  connect(o?: { again?: boolean }): Promise<void>;
   disconnect(): Promise<void>;
+}
+
+/** Where the page keeps its data (packages/web-demo/src/persist.ts). */
+export interface PageData {
+  /** false when nothing is saved: storage is blocked, or another tab of this page is saving */
+  readonly saved: boolean;
+  /** Deletes the saved data and reloads the page. */
+  clear(): Promise<void>;
 }
 
 declare global {
   interface Window {
+    knobwireData?: PageData;
     knobwireUsb?: UsbHost;
   }
 }

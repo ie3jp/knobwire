@@ -25,7 +25,13 @@ class FakePort implements PortLike {
   received: Uint8Array[] = [];
   onData: (b: Uint8Array) => void = (b) => void this.received.push(b);
   private c!: ReadableStreamDefaultController<Uint8Array>;
-  constructor(private readonly openError?: Error) {}
+  constructor(
+    private readonly openError?: Error,
+    private readonly usb?: { usbVendorId: number; usbProductId: number },
+  ) {}
+  getInfo() {
+    return this.usb ?? {};
+  }
   async open() {
     if (this.openError) throw this.openError;
     this.readable = new ReadableStream({ start: (c) => void (this.c = c) });
@@ -100,6 +106,81 @@ describe("UsbLink", () => {
     await l.connect();
     expect(t.last().state).toBe("waiting");
     await l.disconnect();
+  });
+
+  it("opens the only allowed port again without asking, and asks when there are several", async () => {
+    const a = new FakePort();
+    const b = new FakePort();
+    let allowed: FakePort[] = [];
+    let asked = 0;
+    const l = new UsbLink({ requestPort: async () => (asked++, b), getPorts: async () => allowed, dial: noDial });
+    expect(await l.canReconnect()).toBe(false);
+    allowed = [a, b];
+    expect(await l.canReconnect()).toBe(false); // which one?
+    await l.connect({ again: true });
+    expect(asked).toBe(1);
+    await l.disconnect();
+    expect(await l.canReconnect()).toBe(true); // the one used last
+    await l.connect({ again: true });
+    expect(asked).toBe(1);
+    expect(track(l).last().state).toBe("waiting");
+    await l.disconnect();
+    allowed = [a];
+    expect(await l.canReconnect()).toBe(false); // the last one is unplugged; a is another device
+  });
+
+  describe("after a connected device disappears", () => {
+    const board = { usbVendorId: 0x303a, usbProductId: 0x1001 };
+    /** connected through `first`; the test then decides which ports are plugged in */
+    async function connected(returnMs: number) {
+      const first = new FakePort(undefined, board);
+      const ports = { now: [first] };
+      const dial = () => {
+        const on: Record<string, (x?: unknown) => void> = {};
+        setTimeout(() => (on.open?.(), on.message?.(Buffer.from('{"t":"welcome"}'))));
+        return { on: (e: string, f: (x?: unknown) => void) => (on[e] = f), send() {}, close() {} } as unknown as SocketLike;
+      };
+      const l = new UsbLink({ requestPort: async () => first, getPorts: async () => ports.now, dial, returnMs });
+      const t = track(l);
+      await l.connect();
+      first.feed(encodeFrame(JSON.stringify({ t: "hello", device_id: "d" })));
+      await waitFor(() => t.last().state === "connected");
+      ports.now = [];
+      first.unplug();
+      await waitFor(() => t.last().state === "waiting");
+      return { l, t, ports };
+    }
+
+    it("connects again when the board is back, as a new port object", async () => {
+      const { l, t, ports } = await connected(2000);
+      const back = new FakePort(undefined, board);
+      ports.now = [new FakePort(undefined, { usbVendorId: 1, usbProductId: 1 }), back];
+      await waitFor(() => back.readable !== null);
+      back.feed(encodeFrame(JSON.stringify({ t: "hello", device_id: "d" })));
+      await waitFor(() => t.last().state === "connected");
+      await l.disconnect();
+      expect(t.last()).toEqual({ state: "idle" });
+    });
+
+    it("gives up after a while and leaves the port alone", async () => {
+      const { t, ports } = await connected(50);
+      await waitFor(() => t.last().state === "failed");
+      expect(t.last()).toMatchObject({ why: "lost" });
+      const late = new FakePort(undefined, board);
+      ports.now = [late];
+      await new Promise((r) => setTimeout(r, 60));
+      expect(late.readable).toBeNull();
+    });
+
+    it("stops looking when cancelled", async () => {
+      const { l, t, ports } = await connected(200);
+      await l.disconnect();
+      const late = new FakePort(undefined, board);
+      ports.now = [late];
+      await new Promise((r) => setTimeout(r, 100));
+      expect(t.last()).toEqual({ state: "idle" });
+      expect(late.readable).toBeNull();
+    });
   });
 
   it("drops the connection of a device that stops answering", async () => {
