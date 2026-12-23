@@ -7,11 +7,13 @@ browser, and Knobwire measures the device before and after each change so you ca
 and keep or undo the change. You don't rebuild or reflash the firmware.
 
 To use it, add a few lines to your firmware that declare params (values you can change) and
-metrics (values the device measures). The Hub, a small server on your computer, then shows a
-control for each param and a live chart for each metric. The Hub, the device and the browser stay
-on your computer and LAN; there is no account and no cloud service.
+metrics (values the device measures). Then connect the board by USB and open
+[ie3jp.github.io/knobwire](https://ie3jp.github.io/knobwire/): the page shows a control for each
+param and a live chart for each metric. Nothing is installed on the computer, there is no account,
+and the readings stay in your browser.
 
-> **Status: early.** Automated tests run against a simulated device. On real hardware it has only
+> **Status: early.** Automated tests run against a simulated device. The USB connection has been
+> tested with the C++ library running on a PC, not on a real board yet. Over Wi-Fi, Knobwire has
 > been used on one ESP32-S3 board ([details](docs/sdk.md)). The Dashboard is in English and Japanese.
 
 ![Change Frequency from 1 to 3 Hz, apply it, see the Before and After spans on the chart, then undo it](docs/images/demo-en.gif)
@@ -19,14 +21,17 @@ on your computer and LAN; there is no account and no cloud service.
 *Recorded with the simulated device from `pnpm demo`: Frequency is changed from 1 to 3 Hz, the
 chart marks the Before and After spans, and the change is undone.*
 
-**Try it in your browser:** [ie3jp.github.io/knobwire](https://ie3jp.github.io/knobwire/). The
-Hub and a simulated sensor run inside the page, so nothing is installed and nothing is sent anywhere.
+## Start with a USB cable
 
-## What you add to the firmware
+You need an ESP32 board and Chrome, Edge or Firefox (151 or later) on a computer. Without a board,
+open the page and try the simulated device.
 
-Declare the values you want to change and the values you want to see, then call
-`Knobwire.update()` in your loop. This is a shortened version of the
-[SensorFilter sample](packages/sdk-arduino/examples/SensorFilter/SensorFilter.ino) (Wi-Fi setup left out):
+1. Install the Arduino library from [`packages/sdk-arduino`](packages/sdk-arduino).
+2. Flash [`examples/Usb`](packages/sdk-arduino/examples/Usb/Usb.ino), or add Knobwire to your own
+   sketch as below. If the board has native USB (ESP32-S3, C3 and others), set **USB CDC On Boot**
+   to Enabled first.
+3. Close the Serial Monitor, open [the page](https://ie3jp.github.io/knobwire/#/setup) and choose
+   the board's port.
 
 ```cpp
 #include <Knobwire.h>
@@ -36,14 +41,10 @@ knobwire::Metric* smoothed; // a metric: the device reports it
 float filtered = 0;
 
 void setup() {
-  // ...connect to Wi-Fi...
+  Serial.begin(115200);
   Knobwire.param("alpha", &alpha).name("Smoothing").range(0.01, 1);
   smoothed = &Knobwire.metric("smoothed").unit("V").rate(100);
-
-  knobwire::Config cfg;
-  cfg.deviceId = "sensor-01";
-  cfg.secret = "...";        // shown by the Dashboard when you add the device
-  Knobwire.start(cfg, "ws://192.168.1.10:7300/device/v1");
+  Knobwire.start(Serial);
 }
 
 void loop() {
@@ -54,8 +55,24 @@ void loop() {
 }
 ```
 
-The Hub then shows a control for Smoothing and a live chart for `smoothed`. Your loop keeps using
+The page then shows a control for Smoothing and a live chart for `smoothed`. Your loop keeps using
 `alpha` as an ordinary variable.
+
+Records, change history and settings are saved in the browser. The charts' past readings are not,
+and clearing the site's data in the browser deletes everything. To flash the board again,
+disconnect it on the page first so that the port is free.
+
+## USB or an installed Hub
+
+The Hub is the part of Knobwire that talks to the device and keeps the records. In the USB version
+it runs inside the page. For the following, install it on a computer instead:
+
+| | Page + USB | Installed Hub |
+|---|---|---|
+| Install | nothing | Node.js and pnpm |
+| Connection | USB cable, one device | Wi-Fi, several devices |
+| Long-running logs | up to 64 MB, while the page is open | up to 5 GB, while the Hub is running |
+| CLI and AI agents (MCP) | no | yes |
 
 ## Why
 
@@ -76,7 +93,7 @@ The Hub then shows a control for Smoothing and a live chart for `smoothed`. Your
   how one change affects each value.
 - **Undo:** every change is kept in a history, and you can return to any earlier set of values.
 - **Record:** take short recordings or long-running logs and export them as CSV.
-- **CLI and MCP:** scripts and AI agents (Claude Code, Codex) use the same Hub API. You can
+- **CLI and MCP (installed Hub):** scripts and AI agents (Claude Code, Codex) use the same Hub API. You can
   require a person to approve changes that an agent makes.
 - **Schema-driven:** the Hub, Dashboard and MCP contain no device-specific code.
 
@@ -84,7 +101,7 @@ The Hub then shows a control for Smoothing and a live chart for `smoothed`. Your
 |---|---|
 | ![Tune screen with charts for ch.0, ch.1 and ch.2; each chart marks the change from sine to square with Before and After spans](docs/images/multi-en.png) | ![Device screen with counts of received and lost data, firmware, board and SDK](docs/images/device-en.png) |
 
-## Quick start (simulated device)
+## Install the Hub (try it with a simulated device)
 
 Requires Node.js 22.12 or later (or 24+) and pnpm. Building the Hub's database driver may need a
 C++ toolchain; see [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -98,7 +115,7 @@ Open the link it prints and click once to make this browser the admin. The demo 
 127.0.0.1, so a real device on your network can't connect to it. To use a real device, follow the
 steps below.
 
-## Connect a real device
+## Connect a device over Wi-Fi
 
 1. Build the Dashboard and start the Hub:
    ```sh
